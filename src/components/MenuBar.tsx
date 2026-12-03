@@ -120,7 +120,7 @@ export function MenuBar({ onToggleSearch }: { onToggleSearch: () => void }) {
 
   const helpMenu: MenuItem[] = [
     { label: "快捷鍵一覽", onClick: () => alertDialog("快捷鍵一覽", "", SHORTCUTS) },
-    { label: "關於 8editor", onClick: () => alertDialog("關於 8editor", "8editor 1.0.0\nMarkdown 與萬用編輯器") },
+    { label: "關於 8editor", onClick: () => alertDialog("關於 8editor", "8editor 1.0.1\nMarkdown 與萬用編輯器") },
   ];
 
   return (

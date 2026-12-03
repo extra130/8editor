@@ -1,6 +1,6 @@
 [package]
 name = "eighteditor"
-version = "1.0.0"
+version = "1.0.1"
 description = "8editor - Markdown 與萬用編輯器"
 edition = "2021"
 
