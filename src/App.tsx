@@ -27,6 +27,7 @@ import { DialogHost } from "./components/Dialogs";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { FIND_EVENT } from "./components/FindBar";
+import { EmojiPanel, EmojiPopupHost, EMOJI_POPUP_EVENT } from "./components/EmojiPicker";
 
 export default function App() {
   const loaded = useStore((s) => s.loaded);
@@ -35,7 +36,7 @@ export default function App() {
   const tabs = useStore((s) => s.tabs);
   const activeId = useStore((s) => s.activeId);
   const active = tabs.find((t) => t.id === activeId);
-  const [panel, setPanel] = useState<"files" | "search" | "none">("files");
+  const [panel, setPanel] = useState<"files" | "search" | "emoji" | "none">("files");
   const [searchScope, setSearchScope] = useState<string | null>(null);
   const [searchFocus, setSearchFocus] = useState(0);
 
@@ -107,6 +108,7 @@ export default function App() {
       else if (ctrl && k === "-") st.setSettings({ fontSize: Math.max(9, st.config.settings.fontSize - 1) });
       else if (ctrl && k === "0") st.setSettings({ fontSize: 14 });
       else if (ctrl && k === ",") st.setSettingsOpen(true);
+      else if (ctrl && k === ";") window.dispatchEvent(new Event(EMOJI_POPUP_EVENT));
       else if (ctrl && k === "b") setPanel((p) => (p === "none" ? "files" : "none"));
       else if (e.altKey && k === "z") {
         const w = !st.config.settings.wordWrap;
@@ -147,6 +149,10 @@ export default function App() {
             onClick={() => (panel === "search" ? setPanel("none") : openSearch())}>
             <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5.5 5.5" /></svg>
           </button>
+          <button className={"act" + (panel === "emoji" ? " on" : "")} title="Emoji（Ctrl+; 跳出小視窗）"
+            onClick={() => setPanel(panel === "emoji" ? "none" : "emoji")}>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9.5 10h.01M14.5 10h.01" /></svg>
+          </button>
           <span className="spacer" />
           <button className="act" title="設定 (Ctrl+,)" onClick={() => useStore.getState().setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg>
@@ -157,6 +163,7 @@ export default function App() {
             <div className="side-wrap" style={{ width: sidebarWidth }}>
               <div style={{ display: panel === "files" ? "contents" : "none" }}><Sidebar onSearchIn={openSearch} /></div>
               <div style={{ display: panel === "search" ? "contents" : "none" }}><SearchPanel scopeHint={searchScope} focusKey={searchFocus} /></div>
+              {panel === "emoji" && <EmojiPanel onClose={() => setPanel("none")} />}
             </div>
             <Resizer />
           </>
@@ -170,6 +177,7 @@ export default function App() {
       <DialogHost />
       <ContextMenuHost />
       <SettingsDialog />
+      <EmojiPopupHost />
     </div>
   );
 }
@@ -323,6 +331,7 @@ async function startup() {
         recent: c.recent ?? d.recent,
         settings: { ...DEFAULT_SETTINGS, ...(c.settings ?? {}) },
         sidebarWidth: c.sidebarWidth ?? d.sidebarWidth,
+        emojiRecent: Array.isArray(c.emojiRecent) ? c.emojiRecent : d.emojiRecent,
       }));
     }
   } catch {

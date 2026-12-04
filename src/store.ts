@@ -25,6 +25,7 @@ export interface AppConfig {
   recent: string[];
   settings: Settings;
   sidebarWidth: number;
+  emojiRecent: string[]; // 最近使用的 emoji（新的在前）
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -83,7 +84,7 @@ interface State {
 }
 
 export const useStore = create<State>((set) => ({
-  config: { folders: [], recent: [], settings: DEFAULT_SETTINGS, sidebarWidth: 280 },
+  config: { folders: [], recent: [], settings: DEFAULT_SETTINGS, sidebarWidth: 280, emojiRecent: [] },
   loaded: false,
   tabs: [],
   activeId: null,

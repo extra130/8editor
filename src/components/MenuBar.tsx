@@ -10,6 +10,7 @@ import { basename } from "../lib/path";
 import * as conv from "../lib/convert";
 import { openContextMenu, type MenuItem } from "./ContextMenu";
 import { alertDialog } from "./Dialogs";
+import { EMOJI_POPUP_EVENT } from "./EmojiPicker";
 
 export function MenuBar({ onToggleSearch }: { onToggleSearch: () => void }) {
   const tab = useStore((s) => s.tabs.find((t) => t.id === s.activeId));
@@ -57,6 +58,7 @@ export function MenuBar({ onToggleSearch }: { onToggleSearch: () => void }) {
     { label: "尋找", hint: "Ctrl+F", disabled: !tab, onClick: () => (isText ? editCmd(openSearchPanel)() : window.dispatchEvent(new Event("viewer-find"))) },
     { label: "取代", hint: "Ctrl+H", disabled: !isText, onClick: editCmd(openSearchPanel) },
     { label: "跳到行…", hint: "Ctrl+G", disabled: !isText, onClick: editCmd(gotoLine) },
+    { label: "插入 Emoji…", hint: "Ctrl+;", disabled: !isText, onClick: () => window.dispatchEvent(new Event(EMOJI_POPUP_EVENT)) },
     { separator: true },
     { label: "在資料夾中搜尋", hint: "Ctrl+Shift+F", onClick: onToggleSearch },
   ];
