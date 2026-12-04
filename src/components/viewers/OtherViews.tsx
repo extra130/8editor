@@ -21,7 +21,8 @@ function FilterInput({ value, onChange }: { value: string; onChange: (v: string)
   return (
     <input className="filter-input" value={value} placeholder="篩選：只顯示含有這段文字的列"
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }} />
+      // 輸入法選字中按 Esc 只取消選字，不清空篩選
+      onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) onChange(""); }} />
   );
 }
 
