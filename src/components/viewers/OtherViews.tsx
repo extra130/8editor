@@ -6,6 +6,25 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type FileStat } from "../../lib/api";
 import { FindBar, useFindBar } from "../FindBar";
 
+// ───────── 表格篩選（Excel 檢視、CSV 表格模式共用） ─────────
+/** 只顯示有儲存格含有篩選文字的列（不分大小寫，逐格比對，不會跨格誤判）；第一列當標題一律保留。只改畫面，不改檔案 */
+function applyRowFilter(container: HTMLElement | null, q: string) {
+  if (!container) return;
+  const needle = q.trim().toLowerCase();
+  container.querySelectorAll<HTMLTableRowElement>("tr").forEach((tr, i) => {
+    const match = Array.from(tr.cells).some((c) => (c.textContent ?? "").toLowerCase().includes(needle));
+    tr.style.display = i === 0 || !needle || match ? "" : "none";
+  });
+}
+
+function FilterInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <input className="filter-input" value={value} placeholder="篩選：只顯示含有這段文字的列"
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }} />
+  );
+}
+
 // ───────── Word ─────────
 export function DocxView({ path, active, reloadKey }: { path: string; active: boolean; reloadKey?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -107,6 +126,9 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const find = useFindBar(active);
+  const [filter, setFilter] = useState("");
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   useEffect(() => {
     let cancelled = false;
@@ -132,12 +154,17 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
     if (!wb || !ref.current) return;
     const ws = wb.Sheets[wb.SheetNames[sheet]];
     ref.current.innerHTML = ws ? XLSX.utils.sheet_to_html(ws, { header: "", footer: "" }) : "";
+    // 換檔、換工作表後套用目前的篩選；篩選文字改變由下一個 effect 處理
+    applyRowFilter(ref.current, filterRef.current);
   }, [wb, sheet]);
+
+  useEffect(() => applyRowFilter(ref.current, filter), [filter]);
 
   return (
     <div className="viewer">
       <div className="viewer-toolbar">
         <span className="dim">Excel（唯讀檢視）</span>
+        <FilterInput value={filter} onChange={setFilter} />
         <span className="spacer" />
         <button className="btn sm" onClick={() => api.openDefault(path)}>用預設程式開啟</button>
       </div>
@@ -159,6 +186,9 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
 export function CsvTable({ text, tsv, active }: { text: string; tsv: boolean; active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const find = useFindBar(active);
+  const [filter, setFilter] = useState("");
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
   useEffect(() => {
     const h = setTimeout(() => {
       if (!ref.current) return;
@@ -166,14 +196,19 @@ export function CsvTable({ text, tsv, active }: { text: string; tsv: boolean; ac
         const wb = XLSX.read(text, { type: "string", raw: true, FS: tsv ? "\t" : undefined, dense: true });
         const ws = wb.Sheets[wb.SheetNames[0]];
         ref.current.innerHTML = ws ? XLSX.utils.sheet_to_html(ws, { header: "", footer: "" }) : "";
+        applyRowFilter(ref.current, filterRef.current);
       } catch (e) {
         ref.current.textContent = "無法解析成表格：" + String(e);
       }
     }, 200);
     return () => clearTimeout(h);
   }, [text, tsv]);
+  useEffect(() => applyRowFilter(ref.current, filter), [filter]);
   return (
     <div className="viewer">
+      <div className="viewer-toolbar">
+        <FilterInput value={filter} onChange={setFilter} />
+      </div>
       {find.open && <FindBar onClose={find.close} scope={ref} />}
       <div className="viewer-scroll sheet-scroll"><div ref={ref} className="sheet-table" /></div>
     </div>

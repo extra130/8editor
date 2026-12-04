@@ -320,6 +320,8 @@ input, select, textarea { font: inherit; color: var(--fg); user-select: text; }
 .findbar input { width: 240px; background: var(--ed-bg); border: 1px solid var(--border-strong); border-radius: 3px; padding: 3px 6px; outline: none; }
 .findbar input:focus { border-color: var(--accent); }
 .findbar input.notfound { border-color: var(--danger); }
+.filter-input { width: 260px; background: var(--ed-bg); border: 1px solid var(--border-strong); border-radius: 3px; padding: 2px 6px; outline: none; }
+.filter-input:focus { border-color: var(--accent); }
 
 /* ───────── 歡迎畫面 ───────── */
 .welcome { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; }
