@@ -5,6 +5,7 @@ import { useStore, newId, type AiMode, type FolderCategory } from "../store";
 import { api, asAppError, type AiKnowledge } from "../lib/api";
 import { openPath } from "../lib/docs";
 import { renderMarkdown } from "../lib/markdown";
+import { drawMermaidIn } from "../lib/aiMermaid";
 import { basename, isInside, normalizePath } from "../lib/path";
 import {
   buildMessages, deleteConversation, listConversations, loadConversation, nowText, resolveModel, saveConversation, setInclude,
@@ -179,11 +180,13 @@ export function AiPanel({ onClose, onCatChange, request, shown }: {
   };
 
   const removeConv = async (s: AiConvSummary) => {
+    const from = catPathRef.current;
     if (!(await confirmDialog("刪除對話", `「${s.title}」會移到資源回收筒。`, "刪除", true))) return;
     try {
       await deleteConversation(s.path);
       if (conv?.path === s.path) setConv(null);
-      void refreshList();
+      // 刪除期間換了分類：不用前一個分類的清單蓋掉目前分類的
+      if (catPathRef.current === from) void refreshList();
     } catch (e) {
       toast("刪除失敗：" + asAppError(e).message, "error");
     }
@@ -378,7 +381,7 @@ export function AiPanel({ onClose, onCatChange, request, shown }: {
             )}
             {conv.turns.map((t, i) => <Turn key={i} q={t.q} a={t.a} sources={t.sources} root={cat.path} />)}
             {pending && (
-              <Turn q={pending.q} root={cat.path}
+              <Turn q={pending.q} root={cat.path} live
                 a={pending.answer}
                 waiting={!pending.answer ? (pending.phase === "collect" ? "整理知識庫資料中…" : pending.thinking ? "思考中…" : "等待回答…") : undefined} />
             )}
@@ -451,13 +454,28 @@ function describe(k: AiKnowledge, model: string): string {
   return s;
 }
 
-function Turn({ q, a, sources, root, waiting }: { q: string; a: string; sources?: AiSource[]; root: string; waiting?: string }) {
-  const html = useMemo(() => (a ? blockRemote(renderMarkdown(a, root)) : ""), [a, root]);
+function Turn({ q, a, sources, root, waiting, live }: {
+  q: string; a: string; sources?: AiSource[]; root: string; waiting?: string;
+  live?: boolean; // 回答還在進行：流程圖還沒寫完，先顯示原始內容
+}) {
+  // 切換深色／亮色時重畫，流程圖才會換成對應配色
+  const theme = useStore((s) => s.config.settings.theme);
+  // 整個物件一起記住：內容沒變時 React 不會重設畫面，畫好的流程圖才不會被清掉
+  const html = useMemo(() => ({ __html: a ? blockRemote(renderMarkdown(a, root)) : "" }), [a, root, theme]);
+  const ansRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (live || !ansRef.current) return;
+    let cancelled = false;
+    void drawMermaidIn(ansRef.current, theme === "dark", () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [html, live, theme]);
   return (
     <div className="ai-turn">
       <div className="ai-q">{q}</div>
       {waiting ? <div className="ai-wait">{waiting}</div>
-        : <div className="ai-a" dangerouslySetInnerHTML={{ __html: html }} onClick={onAnswerClick} />}
+        : <div ref={ansRef} className="ai-a" dangerouslySetInnerHTML={html} onClick={onAnswerClick} />}
       {sources && sources.length > 0 && (
         <div className="ai-sources">
           <div className="dim small">參考來源</div>
@@ -541,6 +559,16 @@ function blockRemote(html: string): string {
     } else {
       el.removeAttribute("src");
     }
+  });
+  // 流程圖畫好之前（或畫不出來時）先顯示原始內容，不留空白
+  tpl.content.querySelectorAll<HTMLElement>(".mermaid-block").forEach((el) => {
+    const pre = document.createElement("pre");
+    try {
+      pre.textContent = decodeURIComponent(el.dataset.code ?? "");
+    } catch {
+      return;
+    }
+    el.replaceChildren(pre);
   });
   return tpl.innerHTML;
 }
