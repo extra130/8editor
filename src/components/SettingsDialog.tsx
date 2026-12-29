@@ -1,6 +1,59 @@
 // 設定視窗
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import { setWrapAll } from "../lib/docs";
+import { asAppError } from "../lib/api";
+import { fetchModels, pickDefaultModel } from "../lib/ai";
+
+/** 模型清單向 DeepSeek 取得（需要 API 金鑰） */
+function AiModelSelect() {
+  const key = useStore((s) => s.config.settings.aiApiKey);
+  const model = useStore((s) => s.config.settings.aiModel);
+  const setSettings = useStore((s) => s.setSettings);
+  const [models, setModels] = useState<string[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  // 只採用最後一次取得的結果（換金鑰時，舊金鑰較晚回來的結果不顯示）
+  const seq = useRef(0);
+
+  const load = async (refresh: boolean) => {
+    const n = ++seq.current;
+    if (!key) {
+      setModels([]);
+      setMsg("輸入 API 金鑰後才能取得模型清單");
+      return;
+    }
+    setMsg("取得模型清單中…");
+    try {
+      const list = await fetchModels(key, refresh);
+      if (n !== seq.current) return;
+      setModels(list);
+      setMsg(null);
+    } catch (e) {
+      if (n !== seq.current) return;
+      setModels([]);
+      setMsg(asAppError(e).message);
+    }
+  };
+
+  // 輸入金鑰時等打完再取得，避免每打一個字就連線一次
+  useEffect(() => {
+    const t = setTimeout(() => void load(false), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const options = model && !models.includes(model) ? [model, ...models] : models;
+  return (
+    <div className="settings-model">
+      <select value={model} onChange={(e) => setSettings({ aiModel: e.target.value })}>
+        <option value="">自動（最新版 flash{models.length ? "：" + pickDefaultModel(models) : ""}）</option>
+        {options.map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <button className="btn sm" onClick={() => void load(true)}>重新取得</button>
+      {msg && <div className="dim small settings-model-msg">{msg}</div>}
+    </div>
+  );
+}
 
 export function SettingsDialog() {
   const open = useStore((s) => s.settingsOpen);
@@ -42,7 +95,15 @@ export function SettingsDialog() {
 
           <label>顯示 .git、node_modules</label>
           <input type="checkbox" checked={settings.showHidden} onChange={(e) => setSettings({ showHidden: e.target.checked })} />
+
+          <label>DeepSeek API 金鑰</label>
+          <input type="password" className="settings-text" value={settings.aiApiKey} placeholder="sk-…" autoComplete="off" spellCheck={false}
+            onChange={(e) => setSettings({ aiApiKey: e.target.value.trim() })} />
+
+          <label>AI 模型</label>
+          <AiModelSelect />
         </div>
+        <div className="dim small">API 金鑰以明碼存在本機設定檔（config.json），請勿把設定檔分享給別人。</div>
         <div className="dim small">設定會自動儲存。既有檔案一律沿用開檔時的編碼與換行，不受新檔案設定影響。</div>
         <div className="modal-buttons">
           <button className="btn primary" onClick={close} autoFocus>完成</button>

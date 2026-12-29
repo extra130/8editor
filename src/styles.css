@@ -388,6 +388,56 @@ input, select, textarea { font: inherit; color: var(--fg); user-select: text; }
 .emoji-panel .icon-btn { font-size: 12px; }
 .emoji-popup { position: fixed; z-index: 150; width: 340px; height: 380px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); padding-top: 8px; }
 
+/* ───── AI 知識庫面板 ───── */
+.ai-panel .icon-btn { font-size: 12px; }
+.ai-panel select { background: var(--ed-bg); border: 1px solid var(--border-strong); border-radius: 4px; padding: 3px 4px; min-width: 0; }
+.ai-top { display: flex; gap: 6px; padding: 0 10px 8px; flex-shrink: 0; }
+.ai-top select:first-child { flex: 1; }
+.ai-empty { padding: 14px; color: var(--fg-dim); font-size: 12px; line-height: 1.7; }
+.ai-empty.err { color: var(--danger); }
+.ai-list-head { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 6px; flex-shrink: 0; }
+.ai-conv { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; cursor: pointer; border-top: 1px solid var(--border); }
+.ai-conv:hover { background: var(--hover); }
+.ai-conv-main { flex: 1; min-width: 0; }
+.ai-conv-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-conv-meta { font-size: 11px; color: var(--fg-faint); }
+.ai-inc { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--fg-dim); white-space: nowrap; cursor: pointer; }
+.ai-chat-head { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.ai-chat-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ai-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 16px; user-select: text; }
+.ai-turn { margin-bottom: 14px; }
+.ai-q { background: var(--accent-bg); border-radius: 6px; padding: 6px 9px; white-space: pre-wrap; word-break: break-word; margin-bottom: 6px; }
+.ai-a { line-height: 1.65; word-break: break-word; font-size: 13px; }
+.ai-a > :first-child { margin-top: 0; }
+.ai-a > :last-child { margin-bottom: 0; }
+.ai-a pre { overflow: auto; background: var(--ed-bg); padding: 6px 8px; border-radius: 4px; }
+.ai-a table { border-collapse: collapse; display: block; overflow: auto; }
+.ai-a th, .ai-a td { border: 1px solid var(--border-strong); padding: 2px 6px; }
+.ai-a img { max-width: 100%; }
+.ai-wait { color: var(--fg-dim); font-size: 12px; padding: 2px 0; }
+.ai-sources { margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ai-src { border: none; background: none; cursor: pointer; padding: 1px 0; text-align: left; color: var(--accent); font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-src:hover { text-decoration: underline; }
+.ai-src:disabled { color: var(--fg-faint); cursor: default; text-decoration: none; }
+.ai-sent { margin-top: 3px; }
+.ai-sent summary { cursor: pointer; }
+.ai-sent > div { padding-left: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-src-tag { display: inline-block; font-size: 10px; padding: 0 4px; margin-right: 5px; border-radius: 3px; border: 1px solid var(--border-strong); color: var(--fg-dim); }
+.ai-src-tag.log { border-color: var(--accent); color: var(--accent); }
+.ai-info { font-size: 11px; color: var(--fg-faint); margin: -6px 0 10px; }
+.ai-error { color: var(--danger); font-size: 12px; white-space: pre-wrap; margin-bottom: 10px; }
+.ai-input { border-top: 1px solid var(--border); padding: 8px 10px; flex-shrink: 0; }
+.ai-input textarea { width: 100%; resize: vertical; min-height: 54px; max-height: 240px; background: var(--ed-bg); border: 1px solid var(--border-strong); border-radius: 4px; padding: 5px 7px; box-sizing: border-box; }
+.ai-input-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.ai-model { border: none; background: none; cursor: pointer; color: var(--fg-faint); font-size: 11px; padding: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-model:hover { color: var(--fg); }
+.settings-text { background: var(--ed-bg); border: 1px solid var(--border-strong); border-radius: 4px; padding: 4px 6px; }
+.settings-model { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.settings-model select { flex: 1; min-width: 0; }
+.settings-model-msg { flex-basis: 100%; }
+.ai-a h1, .ai-a h2, .ai-a h3, .ai-a h4 { font-size: 14px; margin: 10px 0 4px; }
+.ai-a p, .ai-a ul, .ai-a ol { margin: 4px 0 6px; }
+.ai-a ul, .ai-a ol { padding-left: 20px; }
 /* Excel 檢視：隔行底色、TRUE／FALSE、V／X 顯示成綠圈／紅圈 */
 .sheet-table tr.alt td { background: color-mix(in srgb, var(--fg) 10%, transparent); }
 /* position: relative：隱藏的原文字跟著格子定位；凍結格（排在後面）的 sticky 會蓋過 */

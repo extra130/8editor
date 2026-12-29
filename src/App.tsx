@@ -11,7 +11,7 @@ import {
 import { addFolder, watchAll, onFsChange, reloadAllLoaded } from "./lib/folders";
 import { setMermaidTheme } from "./lib/markdown";
 import { isMarkdown, isCsv, isJson } from "./lib/fileTypes";
-import { extname, basename } from "./lib/path";
+import { extname, basename, isInside } from "./lib/path";
 import { useDocText } from "./lib/useDocText";
 import { formatJson } from "./lib/convert";
 import { Sidebar } from "./components/Sidebar";
@@ -28,6 +28,8 @@ import { ContextMenuHost } from "./components/ContextMenu";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { FIND_EVENT } from "./components/FindBar";
 import { EmojiPanel, EmojiPopupHost, EMOJI_POPUP_EVENT } from "./components/EmojiPicker";
+import { AiPanel } from "./components/AiPanel";
+import { AI_OPEN_EVENT } from "./lib/ai";
 
 export default function App() {
   const loaded = useStore((s) => s.loaded);
@@ -36,7 +38,36 @@ export default function App() {
   const tabs = useStore((s) => s.tabs);
   const activeId = useStore((s) => s.activeId);
   const active = tabs.find((t) => t.id === activeId);
-  const [panel, setPanel] = useState<"files" | "search" | "emoji" | "none">("files");
+  const [panel, setPanel] = useState<"files" | "search" | "emoji" | "ai" | "none">("files");
+  // AI 面板第一次開啟後保留（切到其他面板時回答不中斷）
+  const [aiMounted, setAiMounted] = useState(false);
+  const [aiRequest, setAiRequest] = useState<{ catId: string; n: number; keepConv?: boolean } | null>(null);
+  // AI 面板最後選的分類（下拉選單或右鍵）；關掉面板再打開時沿用
+  const aiLastCat = useRef<string | null>(null);
+  const openAi = () => {
+    // 目前開的檔案在某個分類資料夾裡，就切到那個分類；分類資料夾有包含關係時，選最貼近檔案的那個
+    const st = useStore.getState();
+    const file = st.tabs.find((t) => t.id === st.activeId)?.path;
+    const hit = file
+      ? st.config.folders.filter((f) => isInside(file, f.path)).sort((a, b) => b.path.length - a.path.length)[0]
+      : undefined;
+    const catId = hit?.id ?? aiLastCat.current;
+    if (catId) setAiRequest((r) => ({ catId, n: (r?.n ?? 0) + 1, keepConv: true }));
+    setAiMounted(true);
+    setPanel("ai");
+  };
+
+  // 分類右鍵「詢問這個知識庫」
+  useEffect(() => {
+    const h = (e: Event) => {
+      const catId = (e as CustomEvent<string>).detail;
+      setAiRequest((r) => ({ catId, n: (r?.n ?? 0) + 1 }));
+      setAiMounted(true);
+      setPanel("ai");
+    };
+    window.addEventListener(AI_OPEN_EVENT, h);
+    return () => window.removeEventListener(AI_OPEN_EVENT, h);
+  }, []);
   const [searchScope, setSearchScope] = useState<string | null>(null);
   const [searchFocus, setSearchFocus] = useState(0);
 
@@ -153,21 +184,34 @@ export default function App() {
             onClick={() => setPanel(panel === "emoji" ? "none" : "emoji")}>
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><path d="M9.5 10h.01M14.5 10h.01" /></svg>
           </button>
+          <button className={"act" + (panel === "ai" ? " on" : "")} title="AI 知識庫"
+            onClick={() => (panel === "ai" ? setPanel("none") : openAi())}>
+            <svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" /><path d="M12 7l1 2.2 2.2 1-2.2 1L12 13.4l-1-2.2-2.2-1 2.2-1z" /></svg>
+          </button>
           <span className="spacer" />
           <button className="act" title="設定 (Ctrl+,)" onClick={() => useStore.getState().setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg>
           </button>
         </div>
-        {panel !== "none" && (
-          <>
-            <div className="side-wrap" style={{ width: sidebarWidth }}>
-              <div style={{ display: panel === "files" ? "contents" : "none" }}><Sidebar onSearchIn={openSearch} /></div>
-              <div style={{ display: panel === "search" ? "contents" : "none" }}><SearchPanel scopeHint={searchScope} focusKey={searchFocus} /></div>
-              {panel === "emoji" && <EmojiPanel onClose={() => setPanel("none")} />}
-            </div>
-            <Resizer />
-          </>
+        {/* 側欄關掉時只隱藏不拿掉：AI 面板要留著，回答到一半關掉也能收完回答並存檔，選的分類也不會被重設；
+            資料夾、搜尋、Emoji 面板照舊在關掉時拿掉 */}
+        {(panel !== "none" || aiMounted) && (
+          <div className="side-wrap" style={{ width: sidebarWidth, display: panel === "none" ? "none" : undefined }}>
+            {panel !== "none" && (
+              <>
+                <div style={{ display: panel === "files" ? "contents" : "none" }}><Sidebar onSearchIn={openSearch} /></div>
+                <div style={{ display: panel === "search" ? "contents" : "none" }}><SearchPanel scopeHint={searchScope} focusKey={searchFocus} /></div>
+                {panel === "emoji" && <EmojiPanel onClose={() => setPanel("none")} />}
+              </>
+            )}
+            {aiMounted && (
+              <div style={{ display: panel === "ai" ? "contents" : "none" }}>
+                <AiPanel request={aiRequest} shown={panel === "ai"} onCatChange={(id) => (aiLastCat.current = id)} onClose={() => setPanel("none")} />
+              </div>
+            )}
+          </div>
         )}
+        {panel !== "none" && <Resizer />}
         <div className="workspace">
           <TabBar />
           <ContentArea active={active} tabs={tabs} />
