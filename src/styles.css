@@ -303,8 +303,15 @@ input, select, textarea { font: inherit; color: var(--fg); user-select: text; }
 .image-scroll img { margin: auto; image-rendering: auto; }
 .checker { background-color: var(--bg); background-image: linear-gradient(45deg, var(--panel-2) 25%, transparent 25%), linear-gradient(-45deg, var(--panel-2) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--panel-2) 75%), linear-gradient(-45deg, transparent 75%, var(--panel-2) 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; }
 .sheet-scroll { background: var(--ed-bg); }
-.sheet-table table { border-collapse: collapse; font-size: calc(var(--ed-font-size) - 2px); font-family: var(--mono); }
-.sheet-table td, .sheet-table th { border: 1px solid var(--border-strong); padding: 3px 8px; white-space: pre; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+/* Excel 凍結欄：右緣的分隔線可拖曳調整寬度，拉窄後凍結欄下方出現自己的左右捲軸 */
+.sheet-pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.frz-split { position: absolute; top: 0; width: 6px; cursor: col-resize; z-index: 5; }
+.frz-split:hover, .frz-split.dragging { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.frz-hbar { position: absolute; left: 0; height: 10px; z-index: 5; background: var(--panel-2); border-top: 1px solid var(--border); }
+.frz-thumb { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: var(--fg-dim); opacity: 0.6; }
+.frz-thumb:hover { opacity: 0.9; }
+.sheet-table table { border-collapse: separate; border-spacing: 0; border-top: 1px solid var(--border-strong); border-left: 1px solid var(--border-strong); font-size: calc(var(--ed-font-size) - 2px); font-family: var(--mono); }
+.sheet-table td, .sheet-table th { border: 0; border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); padding: 3px 8px; white-space: pre; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
 .sheet-table tr:first-child td { background: var(--panel-2); font-weight: 600; position: sticky; top: 0; }
 .sheet-tabs { display: flex; gap: 2px; padding: 4px 8px; border-top: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; }
 .sheet-tab { border: 1px solid var(--border); background: var(--panel); padding: 2px 12px; border-radius: 4px; cursor: pointer; color: var(--fg-dim); white-space: nowrap; }
@@ -380,3 +387,22 @@ input, select, textarea { font: inherit; color: var(--fg); user-select: text; }
 .emoji-empty { grid-column: 1 / -1; padding: 16px 4px; color: var(--fg-faint); font-size: 12px; }
 .emoji-panel .icon-btn { font-size: 12px; }
 .emoji-popup { position: fixed; z-index: 150; width: 340px; height: 380px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); padding-top: 8px; }
+
+/* Excel 檢視：隔行底色、TRUE／FALSE、V／X 顯示成綠圈／紅圈 */
+.sheet-table tr.alt td { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+/* position: relative：隱藏的原文字跟著格子定位；凍結格（排在後面）的 sticky 會蓋過 */
+.sheet-table td.bool-cell { text-align: center; position: relative; }
+/* 凍結窗格（比照 Excel）：固定的格子要有不透明底色，捲動的內容才不會透出來；表格框線改成每格自己畫右、下框（separate），框線才會跟著固定的格子走，不會留縫 */
+.sheet-table td.frz { position: sticky; z-index: 1; background-color: var(--ed-bg); }
+.sheet-table td.frz-top { z-index: 2; }
+.sheet-table td.frz-top.frz-left { z-index: 3; }
+.sheet-table tr:first-child td.frz { background: var(--panel-2); }
+.sheet-table tr.alt td.frz { background: linear-gradient(color-mix(in srgb, var(--fg) 10%, transparent), color-mix(in srgb, var(--fg) 10%, transparent)) var(--ed-bg); }
+.sheet-table td.frz-edge-r { box-shadow: inset -2px 0 0 var(--border-strong); }
+.sheet-table td.frz-edge-b { box-shadow: inset 0 -2px 0 var(--border-strong); }
+.sheet-table td.frz-edge-r.frz-edge-b { box-shadow: inset -2px -2px 0 var(--border-strong); }
+.bool-dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; vertical-align: -0.05em; }
+.bool-dot.yes { background: #2ea043; }
+.bool-dot.no { background: #e5534b; }
+.bool-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sheet-table td.bool-cell.find-hit { outline: 2px solid var(--accent); outline-offset: -2px; }
