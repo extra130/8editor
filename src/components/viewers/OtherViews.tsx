@@ -4,6 +4,7 @@ import { renderAsync } from "docx-preview";
 import * as XLSX from "xlsx";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type FileStat } from "../../lib/api";
+import { readWorkbook } from "../../lib/xlsxRead";
 import { useStore } from "../../store";
 import { FindBar, useFindBar } from "../FindBar";
 
@@ -603,7 +604,7 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
       (buf) => {
         if (cancelled) return;
         try {
-          const book = XLSX.read(buf, { type: "array", cellDates: true, bookFiles: true });
+          const book = readWorkbook(buf, { cellDates: true });
           // 讀凍結窗格失敗不影響開檔，當作沒有凍結
           try {
             viewsRef.current = readSheetViews(book);
