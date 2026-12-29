@@ -434,13 +434,15 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
   // 篩選後延後重算凍結窗格的計時；換檔、換工作表時取消，避免延後的那次用舊工作表的設定蓋掉新的
   const filterTimer = useRef<number | undefined>(undefined);
   // 凍結欄被拉窄時的寬度與捲動量：篩選、調字級重算凍結時沿用；換檔、換工作表時回到原本寬度
-  const [pane, setPane] = useState<{ W: number; F: number; S: number; sbH: number } | null>(null);
+  const [pane, setPane] = useState<{ W: number; F: number; S: number; sbH: number; vw: number } | null>(null);
+  // 拖曳分隔線時的預覽位置；放開才套用寬度（大表格每移動一下都重新排版會卡）
+  const [dragX, setDragX] = useState<number | null>(null);
   const paneKeep = useRef<{ W: number; S: number } | null>(null);
   const scrollerOf = () => ref.current?.closest<HTMLElement>(".viewer-scroll") ?? null;
   const syncPane = () => {
     const sc = scrollerOf();
     const c = sc ? panes.get(sc) : undefined;
-    setPane(sc && c ? { W: c.W, F: c.F, S: c.S, sbH: sc.offsetHeight - sc.clientHeight } : null);
+    setPane(sc && c ? { W: c.W, F: c.F, S: c.S, sbH: sc.offsetHeight - sc.clientHeight, vw: sc.clientWidth } : null);
     paneKeep.current = c && c.W < c.F ? { W: c.W, S: c.S } : null;
   };
   const fontSize = useStore((s) => s.config.settings.fontSize);
@@ -456,7 +458,7 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
     }
   };
 
-  // 拖曳凍結欄右緣的分隔線調整凍結欄寬度
+  // 拖曳凍結欄右緣的分隔線調整凍結欄寬度：拖曳時只移動分隔線，放開才套用
   const dragSplit = (e: React.PointerEvent<HTMLDivElement>) => {
     const sc = scrollerOf();
     const c0 = sc ? panes.get(sc) : undefined;
@@ -464,32 +466,53 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
     e.preventDefault();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
-    el.classList.add("dragging");
     const x0 = e.clientX;
-    const w0 = c0.W;
-    let raf = 0;
-    const move = (ev: PointerEvent) => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const c = panes.get(sc);
-        if (!c) return;
-        c.set(w0 + ev.clientX - x0, c.S);
-        syncPane();
-      });
+    // 凍結欄比可見範圍寬時，分隔線停在可見範圍右緣，從那裡開始算
+    const w0 = Math.min(c0.W, sc.clientWidth);
+    const widthAt = (ev: PointerEvent) => {
+      const d = ev.clientX - x0;
+      if (d === 0 || (d > 0 && c0.W > w0)) return c0.W;
+      return Math.min(c0.F, Math.max(Math.min(PANE_MIN, c0.F), w0 + d));
     };
-    const up = () => {
-      el.classList.remove("dragging");
+    const move = (ev: PointerEvent) => setDragX(widthAt(ev));
+    const end = () => {
+      setDragX(null);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("pointercancel", end);
+    };
+    const up = (ev: PointerEvent) => {
+      end();
+      const w = widthAt(ev);
+      // 拖曳期間凍結窗格重算過（例如檔案重新載入）就不套用
+      if (panes.get(sc) !== c0 || w === c0.W) return;
+      c0.set(w, c0.S);
+      syncPane();
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
+    el.addEventListener("pointercancel", end);
   };
 
+  // 視窗、側欄大小改變或左右捲軸出現、消失時，更新分隔線與凍結欄捲軸的位置
+  useEffect(() => {
+    const sc = scrollerOf();
+    if (!sc) return;
+    const ro = new ResizeObserver(() => {
+      if (!sc.offsetParent) return; // 分頁沒顯示時量不到
+      const sbH = sc.offsetHeight - sc.clientHeight;
+      const vw = sc.clientWidth;
+      setPane((p) => (p && (p.sbH !== sbH || p.vw !== vw) ? { ...p, sbH, vw } : p));
+    });
+    ro.observe(sc);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // 凍結欄的捲軸：拖曳捲軸滑塊，或按捲軸空白處一次捲一個可見寬度
-  const thumbW = pane ? Math.max(24, (pane.W * pane.W) / pane.F) : 0;
+  // 捲軸長度不超過可見範圍
+  const barW = pane ? Math.min(pane.W, pane.vw) : 0;
+  const thumbW = pane ? Math.max(24, (barW * pane.W) / pane.F) : 0;
   const scrollPane = (s: number) => {
     const sc = scrollerOf();
     const c = sc ? panes.get(sc) : undefined;
@@ -505,7 +528,7 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
     el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
     const s0 = pane.S;
-    const ratio = (pane.F - pane.W) / Math.max(1, pane.W - thumbW);
+    const ratio = (pane.F - pane.W) / Math.max(1, barW - thumbW);
     const move = (ev: PointerEvent) => scrollPane(s0 + (ev.clientX - x0) * ratio);
     const up = () => {
       el.removeEventListener("pointermove", move);
@@ -519,7 +542,7 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
   const clickTrack = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!pane || e.button !== 0) return;
     e.preventDefault();
-    const thumbLeft = pane.F > pane.W ? (pane.S / (pane.F - pane.W)) * (pane.W - thumbW) : 0;
+    const thumbLeft = pane.F > pane.W ? (pane.S / (pane.F - pane.W)) * (barW - thumbW) : 0;
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
     scrollPane(pane.S + (x < thumbLeft ? -pane.W : pane.W));
   };
@@ -645,12 +668,13 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
       <div className="sheet-pane">
         <div className="viewer-scroll sheet-scroll"><div ref={ref} className="sheet-table" /></div>
         {pane && (
-          <div className="frz-split" style={{ left: pane.W - 3, bottom: pane.sbH }} title="拖曳調整凍結欄的寬度" onPointerDown={dragSplit} />
+          <div className={"frz-split" + (dragX !== null ? " dragging" : "")}
+            style={{ left: Math.min(dragX ?? pane.W, pane.vw - 3) - 3, bottom: pane.sbH }} title="拖曳調整凍結欄的寬度" onPointerDown={dragSplit} />
         )}
         {pane && pane.W < pane.F && (
-          <div className="frz-hbar" style={{ width: pane.W, bottom: pane.sbH }} onPointerDown={clickTrack}>
+          <div className="frz-hbar" style={{ width: barW, bottom: pane.sbH }} onPointerDown={clickTrack}>
             <div className="frz-thumb" onPointerDown={dragThumb}
-              style={{ width: thumbW, left: (pane.S / (pane.F - pane.W)) * (pane.W - thumbW) }} />
+              style={{ width: thumbW, left: (pane.S / (pane.F - pane.W)) * (barW - thumbW) }} />
           </div>
         )}
       </div>
