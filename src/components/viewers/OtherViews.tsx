@@ -68,33 +68,41 @@ function readSheetViews(wb: XLSX.WorkBook): (SheetView | null)[] {
     return c ? new TextDecoder().decode(c) : "";
   };
   // 有些程式產生的檔案標籤帶前綴（例如 <x:sheetView>），比對時前綴可有可無
-  const P = "(?:\\w+:)?";
+  const NS = "[^\\s<>/:=\"']+:";
+  const P = `(?:${NS})?`;
+  // 標籤內的屬性：屬性值裡可以有「>」
+  const A = "(?:[^>\"']|\"[^\"]*\"|'[^']*')*";
   // 工作表的檢視設定在檔案開頭、資料之前：只轉開頭一段，不把整份工作表內容都轉成文字
   const sheetHead = (name: string) => {
     const c = files?.[name]?.content;
     if (!c) return "";
     for (let n = 65536; ; n *= 2) {
       const t = new TextDecoder().decode(c.subarray(0, n));
-      if (n >= c.length || new RegExp(`</${P}sheetViews>|<${P}sheetData\\b`).test(t)) return t;
+      if (n >= c.length || new RegExp(`</${P}sheetViews\\s*>|<${P}sheetData\\b`).test(t)) return t;
     }
   };
-  const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
+  // 屬性值用雙引號或單引號都可以
+  const attr = (tag: string, name: string) => {
+    const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag);
+    return m ? m[1] ?? m[2] : null;
+  };
   const targets = new Map<string, string>();
-  for (const m of text("xl/_rels/workbook.xml.rels").matchAll(new RegExp(`<${P}Relationship\\b[^>]*>`, "g"))) {
+  for (const m of text("xl/_rels/workbook.xml.rels").matchAll(new RegExp(`<${P}Relationship\\b${A}>`, "g"))) {
     const id = attr(m[0], "Id");
     const t = attr(m[0], "Target");
     if (id && t) targets.set(id, t.startsWith("/") ? t.slice(1) : "xl/" + t);
   }
-  return [...text("xl/workbook.xml").matchAll(new RegExp(`<${P}sheet\\b[^>]*>`, "g"))].map((m) => {
-    const path = targets.get(attr(m[0], "r:id") ?? "");
+  return [...text("xl/workbook.xml").matchAll(new RegExp(`<${P}sheet\\b${A}>`, "g"))].map((m) => {
+    // 關聯編號通常寫成 r:id，前綴也可能是別的名稱
+    const path = targets.get(attr(m[0], `${NS}id`) ?? "");
     const xml = path ? sheetHead(path) : "";
     const start = xml.search(new RegExp(`<${P}sheetView\\b`));
     if (start < 0) return null;
-    const head = new RegExp(`<${P}sheetView\\b[^>]*>`).exec(xml.slice(start))![0];
-    const close = xml.slice(start).search(new RegExp(`</${P}sheetView>`));
+    const head = new RegExp(`<${P}sheetView\\b${A}>`).exec(xml.slice(start))![0];
+    const close = xml.slice(start).search(new RegExp(`</${P}sheetView\\s*>`));
     const end = head.endsWith("/>") ? start + head.length : close < 0 ? -1 : start + close;
-    const pane = new RegExp(`<${P}pane\\b[^>]*>`).exec(xml.slice(start, end < 0 ? undefined : end))?.[0];
-    const frozen = !!pane && /\sstate="frozen(Split)?"/.test(pane);
+    const pane = new RegExp(`<${P}pane\\b${A}>`).exec(xml.slice(start, end < 0 ? undefined : end))?.[0];
+    const frozen = !!pane && /^frozen(Split)?$/.test(attr(pane, "state") ?? "");
     const origin = attr(head, "topLeftCell") ?? "A1";
     return {
       xSplit: frozen ? Number(attr(pane!, "xSplit") ?? 0) || 0 : 0,
@@ -114,7 +122,8 @@ interface FrozenPane {
   F: number;
   W: number;
   S: number;
-  set: (w: number, s: number) => void;
+  /** visibleOnly：只暫時平移目前看得到的列（拖曳捲軸途中用），結束時要再完整套用一次 */
+  set: (w: number, s: number, visibleOnly?: boolean) => void;
 }
 const panes = new WeakMap<HTMLElement, FrozenPane>();
 /** 凍結欄最窄可拉到多寬（實作假設，非已確認業務規則） */
@@ -144,7 +153,7 @@ function applyFreeze(root: HTMLElement | null, view: SheetView | null, range: XL
   table.style.marginLeft = "";
   table.querySelectorAll<HTMLTableCellElement>("td.frz").forEach((td) => {
     td.classList.remove(...FRZ);
-    td.style.top = td.style.left = td.style.clipPath = "";
+    td.style.top = td.style.left = td.style.clipPath = td.style.transform = "";
   });
   const rows = Array.from(table.rows);
   if (!rows.length) return true;
@@ -263,14 +272,28 @@ function applyFreeze(root: HTMLElement | null, view: SheetView | null, range: XL
 
   // 凍結欄可以拖曳調整寬度（凍結欄從表格最左邊開始時才提供；凍結區在表格後段的不提供，實作假設）
   if (frozenW > 0 && lefts.length && c0 <= range.s.c) {
-    const setPane = (w: number, s: number) => {
+    let baseS = 0; // 目前寫進每一格 left 的捲動量
+    const moved = new Set<HTMLElement>(); // 拖曳途中暫時平移的格子
+    const setPane = (w: number, s: number, visibleOnly = false) => {
       W = Math.round(Math.min(frozenW, Math.max(Math.min(PANE_MIN, frozenW), w)));
       S = Math.round(Math.min(Math.max(0, s), frozenW - W));
       table.style.marginLeft = W < frozenW ? `${W - frozenW}px` : "";
+      const viewTop = scroller.scrollTop - baseY;
+      const viewBottom = viewTop + scroller.clientHeight;
       for (const m of lefts) {
-        m.td.style.left = `${m.left! - S}px`;
+        if (visibleOnly) {
+          if (m.top === null && (m.y0 + m.h < viewTop || m.y0 > viewBottom)) continue;
+          // 只平移、不改 left：改 left 瀏覽器會重排整張表格
+          m.td.style.transform = `translateX(${baseS - S}px)`;
+          moved.add(m.td);
+        } else m.td.style.left = `${m.left! - S}px`;
         m.cr = W < frozenW ? Math.max(0, m.left! - S + m.w - W) : 0;
         if (!(m.ox > 0 || m.oy > 0)) m.td.style.clipPath = m.cr ? `inset(0 ${m.cr}px 0 0)` : "";
+      }
+      if (!visibleOnly) {
+        for (const td of moved) td.style.transform = "";
+        moved.clear();
+        baseS = S;
       }
       scroller.dataset.frzLeft = String(W);
       onScroll();
@@ -513,11 +536,11 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
   // 捲軸長度不超過可見範圍
   const barW = pane ? Math.min(pane.W, pane.vw) : 0;
   const thumbW = pane ? Math.max(24, (barW * pane.W) / pane.F) : 0;
-  const scrollPane = (s: number) => {
+  const scrollPane = (s: number, visibleOnly = false) => {
     const sc = scrollerOf();
     const c = sc ? panes.get(sc) : undefined;
     if (!c) return;
-    c.set(c.W, s);
+    c.set(c.W, s, visibleOnly);
     syncPane();
   };
   const dragThumb = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -529,8 +552,19 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
     const x0 = e.clientX;
     const s0 = pane.S;
     const ratio = (pane.F - pane.W) / Math.max(1, barW - thumbW);
-    const move = (ev: PointerEvent) => scrollPane(s0 + (ev.clientX - x0) * ratio);
+    // 拖曳途中只更新看得到的列（大表格每次都更新全部的列會卡），放開後再套用到全部的列
+    let s = s0;
+    const move = (ev: PointerEvent) => {
+      s = s0 + (ev.clientX - x0) * ratio;
+      scrollPane(s, true);
+    };
+    // 拖曳途中用滾輪上下捲動：新露出來的列也要跟上
+    const sc = scrollerOf();
+    const onScroll = () => scrollPane(s, true);
+    sc?.addEventListener("scroll", onScroll, { passive: true });
     const up = () => {
+      sc?.removeEventListener("scroll", onScroll);
+      if (s !== s0) scrollPane(s);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
