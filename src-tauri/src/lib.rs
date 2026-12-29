@@ -1,3 +1,4 @@
+mod ai;
 mod convert;
 mod error;
 mod fsops;
@@ -45,6 +46,7 @@ pub fn run() {
         })
         .manage(watch::Watchers::default())
         .manage(search::SearchGen::default())
+        .manage(ai::AiState::default())
         .invoke_handler(tauri::generate_handler![
             fsops::read_text_file,
             fsops::write_text_file,
@@ -72,6 +74,10 @@ pub fn run() {
             convert::word_available,
             convert::docx_to_pdf_via_word,
             convert::html_to_pdf,
+            ai::ai_list_models,
+            ai::ai_chat,
+            ai::ai_cancel,
+            ai::ai_knowledge,
         ])
         .run(tauri::generate_context!())
         .expect("8editor 啟動失敗");

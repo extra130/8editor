@@ -51,6 +51,27 @@ export interface SearchOptions {
   showHidden: boolean;
 }
 
+export interface AiMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface AiPiece {
+  path: string;
+  fromLog: boolean; // 來自問答紀錄（否則是原始文件）
+  text: string;
+}
+
+export interface AiKnowledge {
+  pieces: AiPiece[];
+  usedMode: "full" | "search";
+  files: number;
+  totalChars: number;
+  truncated: boolean;
+  /** 看起來是放帳號密碼、金鑰而沒有讀取的檔案與資料夾（資料夾路徑以「\」結尾） */
+  skipped: string[];
+}
+
 /** 後端錯誤：code 用來判斷種類，message 給使用者看 */
 export interface AppError {
   code: string;
@@ -101,4 +122,10 @@ export const api = {
     invoke<void>("html_to_pdf", { html, baseDir, dst }),
   checkEncodable: (content: string, encoding: string) =>
     invoke<string[]>("check_encodable", { content, encoding }),
+  aiListModels: (apiKey: string) => invoke<string[]>("ai_list_models", { apiKey }),
+  aiChat: (id: string, apiKey: string, model: string, messages: AiMessage[]) =>
+    invoke<string>("ai_chat", { id, apiKey, model, messages }),
+  aiCancel: (id: string) => invoke<void>("ai_cancel", { id }),
+  aiKnowledge: (req: { id: string; root: string; query: string; mode: string; exclude: string | null }) =>
+    invoke<AiKnowledge>("ai_knowledge", { req }),
 };

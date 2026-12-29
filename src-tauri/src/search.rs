@@ -106,7 +106,7 @@ fn search_text(path: &str, text: &str, re: &Regex, line_mode: bool, hits: &mut V
     }
 }
 
-fn docx_text(path: &Path) -> Option<String> {
+pub(crate) fn docx_text(path: &Path) -> Option<String> {
     let f = std::fs::File::open(path).ok()?;
     let mut zip = zip::ZipArchive::new(f).ok()?;
     let mut xml = String::new();
@@ -131,7 +131,7 @@ fn docx_text(path: &Path) -> Option<String> {
     )
 }
 
-fn pdf_text(path: &Path) -> Option<String> {
+pub(crate) fn pdf_text(path: &Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
     // pdf-extract 遇到特殊 PDF 可能 panic，攔下來當作讀不到文字
     std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes).ok()).ok().flatten()

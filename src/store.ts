@@ -9,7 +9,11 @@ export interface FolderCategory {
   path: string; // 實際綁定的資料夾
   expanded: string[]; // 已展開的子資料夾路徑
   color?: string; // 分類顏色（#rrggbb），未設定時用預設樣式
+  aiMode?: AiMode; // AI 知識庫送資料的方式，未設定時為自動
 }
+
+/** auto：資料不多就整個送，太多改先搜尋；search：先搜尋再送；full：整個送 */
+export type AiMode = "auto" | "search" | "full";
 
 export interface Settings {
   theme: "dark" | "light";
@@ -18,6 +22,8 @@ export interface Settings {
   newFileBom: boolean; // 新檔案 UTF-8 是否加 BOM
   newFileEol: Eol;
   wordWrap: boolean;
+  aiApiKey: string; // DeepSeek API 金鑰（明碼存在設定檔）
+  aiModel: string; // 空字串 = 自動選最新版 flash
 }
 
 export interface AppConfig {
@@ -35,6 +41,8 @@ export const DEFAULT_SETTINGS: Settings = {
   newFileBom: false,
   newFileEol: "CRLF",
   wordWrap: false,
+  aiApiKey: "",
+  aiModel: "",
 };
 
 export type MdMode = "edit" | "split" | "preview";

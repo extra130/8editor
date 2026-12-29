@@ -7,6 +7,7 @@ import { iconOf } from "../lib/fileTypes";
 import { norm, join, dirname, basename, isInside } from "../lib/path";
 import { openPath, pathRenamed, closeTab } from "../lib/docs";
 import { openContextMenu, type MenuItem } from "./ContextMenu";
+import { AI_OPEN_EVENT } from "../lib/ai";
 import { promptDialog, confirmDialog, alertDialog, toast, showDialog } from "./Dialogs";
 
 /** 分類顏色的預設選項（暗色、亮色主題下都看得清楚的中等亮度） */
@@ -82,6 +83,7 @@ function CategoryView({ cat, onDragStart, onDragEnd, onSearchIn }: {
     ...createItems(cat.id, cat.path),
     { separator: true },
     { label: "在此資料夾中搜尋", hint: "Ctrl+Shift+F", onClick: () => onSearchIn(cat.path) },
+    { label: "詢問這個知識庫", onClick: () => window.dispatchEvent(new CustomEvent(AI_OPEN_EVENT, { detail: cat.id })) },
     { label: "在檔案總管中顯示", onClick: () => api.reveal(cat.path) },
     { label: "複製路徑", onClick: () => copyText(cat.path) },
     { separator: true },

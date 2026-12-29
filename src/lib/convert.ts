@@ -4,6 +4,7 @@ import mammoth from "mammoth";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 import * as XLSX from "xlsx";
+import { readWorkbook } from "./xlsxRead";
 import { load as yamlLoad, dump as yamlDump } from "js-yaml";
 import { api, asAppError, type Eol } from "./api";
 import { getText, openPath, replaceDocText } from "./docs";
@@ -284,7 +285,7 @@ export const xlsxToCsv = () => run(async () => {
   const tab = activeTab();
   if (!tab?.path) return;
   const buf = await api.readBinary(tab.path);
-  const wb = XLSX.read(buf, { type: "array" });
+  const wb = readWorkbook(buf);
   let sheetName = wb.SheetNames[0];
   if (wb.SheetNames.length > 1) {
     const r = await showDialog({
