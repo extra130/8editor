@@ -610,7 +610,8 @@ fn extract(p: &Path, ext: &str) -> Option<String> {
     }
 }
 
-/// 問答紀錄檔開頭的設定區有「8editor-ai: 1」與「include: true」才回傳內容（去掉設定區）
+/// 問答紀錄檔開頭的設定區有「8editor-ai: 1」與「include: true」才回傳內容（去掉設定區與「參考來源」，
+/// 參考來源是這台電腦上的完整路徑，不送出）
 fn log_body(text: &str) -> Option<String> {
     let rest = text.trim_start_matches('\u{feff}').strip_prefix("---")?;
     let end = rest.find("\n---")?;
@@ -619,7 +620,20 @@ fn log_body(text: &str) -> Option<String> {
     if !head.lines().any(|l| l.trim() == "8editor-ai: 1") || !head.lines().any(|l| l.trim() == "include: true") {
         return None;
     }
-    Some(rest[end + 4..].trim_start_matches(['\r', '\n']).to_string())
+    // 「參考來源」從標記行開始，到下一個問或答的標記為止（與前端 parseConversation 的切法相同）
+    let mut in_sources = false;
+    let mut out = String::new();
+    for l in rest[end + 4..].trim_start_matches(['\r', '\n']).split_inclusive('\n') {
+        match l.trim() {
+            "<!-- ai:sources -->" => in_sources = true,
+            "<!-- ai:q -->" | "<!-- ai:a -->" => in_sources = false,
+            _ => {}
+        }
+        if !in_sources {
+            out.push_str(l);
+        }
+    }
+    Some(out)
 }
 
 // ───────── 先搜尋再送：把文件切段，挑出跟問題最相關的段落 ─────────
