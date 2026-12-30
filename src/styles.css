@@ -313,6 +313,8 @@ input, select, textarea { font: inherit; color: var(--fg); user-select: text; }
 .sheet-table table { border-collapse: separate; border-spacing: 0; border-top: 1px solid var(--border-strong); border-left: 1px solid var(--border-strong); font-size: calc(var(--ed-font-size) - 2px); font-family: var(--mono); }
 .sheet-table td, .sheet-table th { border: 0; border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); padding: 3px 8px; white-space: pre; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
 .sheet-table tr:first-child td { background: var(--panel-2); font-weight: 600; position: sticky; top: 0; }
+/* 點開被截斷的儲存格時顯示的全文 */
+.cell-popup { position: fixed; z-index: 150; overflow: auto; padding: 8px 12px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: var(--shadow); font-size: var(--ed-font-size); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .sheet-tabs { display: flex; gap: 2px; padding: 4px 8px; border-top: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; }
 .sheet-tab { border: 1px solid var(--border); background: var(--panel); padding: 2px 12px; border-radius: 4px; cursor: pointer; color: var(--fg-dim); white-space: nowrap; }
 .sheet-tab.active { color: var(--fg); border-color: var(--accent); }

@@ -7,6 +7,7 @@ import { api, type FileStat } from "../../lib/api";
 import { readWorkbook } from "../../lib/xlsxRead";
 import { useStore } from "../../store";
 import { FindBar, useFindBar } from "../FindBar";
+import { CellPopup } from "../CellPopup";
 
 // ───────── 表格篩選（Excel 檢視、CSV 表格模式共用） ─────────
 /** 只顯示有儲存格含有篩選文字的列（不分大小寫，逐格比對，不會跨格誤判）；第一列當標題一律保留。只改畫面，不改檔案 */
@@ -702,6 +703,7 @@ export function XlsxView({ path, active, reloadKey }: { path: string; active: bo
       {error && <div className="viewer-error">Excel 開啟失敗：{error}</div>}
       <div className="sheet-pane">
         <div className="viewer-scroll sheet-scroll"><div ref={ref} className="sheet-table" /></div>
+        <CellPopup root={ref} />
         {pane && (
           <div className={"frz-split" + (dragX !== null ? " dragging" : "")}
             style={{ left: Math.min(dragX ?? pane.W, pane.vw - 3) - 3, bottom: pane.sbH }} title="拖曳調整凍結欄的寬度" onPointerDown={dragSplit} />
@@ -753,6 +755,7 @@ export function CsvTable({ text, tsv, active }: { text: string; tsv: boolean; ac
       </div>
       {find.open && <FindBar onClose={find.close} scope={ref} />}
       <div className="viewer-scroll sheet-scroll"><div ref={ref} className="sheet-table" /></div>
+      <CellPopup root={ref} />
     </div>
   );
 }
